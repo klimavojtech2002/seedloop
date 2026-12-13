@@ -874,6 +874,24 @@ scheduled "passed" with the clock at infinity.
 
 ---
 
+## ADR-0026 — `anyio`, pinned, as a development dependency for one example
+
+**Context.** The other examples run code with a flaw written into it. This one runs a library as
+released: in AnyIO 4.16.0 a `send()` on a memory object stream can end as cancelled although the item
+was delivered (agronholm/anyio#1465, found and patched by Yasser-Ameur).
+
+**Decision.** `anyio==4.16.0` is part of the `dev` extra, because the test suite runs every file in
+`examples/`. The library itself keeps no dependencies. AnyIO's pytest plugin is switched off, so the
+suite runs as it did before.
+
+**Consequences.**
+- The pin is exact because the example and its test expect the bug. Moving the pin to a release
+  that contains the fix makes the test fail; the pin then stays, or the example goes.
+- With the change proposed in agronholm/anyio#1465 (commit 1103f86) the same scenario found no
+  failure in its sweep.
+
+---
+
 ## Planned / deferred decisions
 
 - **Auditor static-scan depth** — whether to add static detection of leak patterns *on top of* the

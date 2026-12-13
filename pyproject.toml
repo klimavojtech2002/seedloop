@@ -43,6 +43,8 @@ dev = [
     "pytest-randomly>=5",
     "coverage>=7.10",
     "build>=1",
+    # The AnyIO example shows a bug of this release (ADR-0026).
+    "anyio==4.16.0",
     "seedloop[hypothesis]",
 ]
 # The mutation gate (scripts/mutation_sweep.py) rewrites the AST with libcst; CI-only, not runtime.
@@ -93,7 +95,7 @@ testpaths = ["tests"]
 # `meta` checks the checks (each change to a throw-away copy of src/ must fail the corpus) and
 # `differential` compares against the previous release; both are slow or need the network, so they
 # run in their own CI jobs. `pytest -m meta` / `pytest -m differential` selects them.
-addopts = "-q -m 'not meta and not differential' --strict-markers --strict-config"
+addopts = "-q -m 'not meta and not differential' -p no:anyio --strict-markers --strict-config"
 markers = [
     "meta: proves a check is not vacuous by applying changes to a copy of the source",
     "differential: compares generated programs against the previously released wheel",

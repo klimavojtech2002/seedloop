@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `examples/anyio_memory_stream.py`: finds and replays a cancelled `send()` that still delivered,
+  on an AnyIO 4.16.0 memory stream.
 - `max_steps` on `check` and `replay` (default 10 000 000, `None` for no limit). A run that takes
   more steps raises the new `LivelockError`, naming the virtual time and the running tasks.
 - `TeardownError`: cleanup after the scenario that does not end (a task that swallows
