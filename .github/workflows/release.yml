@@ -68,9 +68,11 @@ jobs:
           twine check --strict dist/*
       - name: Guard the tag and pick the channel
         id: guard
+        env:
+          REF_NAME: ${{ github.ref_name }}
         run: |
           version="$(ls dist/*.whl | sed -E 's|.*/seedloop-([^-]+)-py3-none-any\.whl|\1|')"
-          python scripts/release_guard.py "${{ github.ref_name }}" "$version"
+          python scripts/release_guard.py "$REF_NAME" "$version"
       - name: Smoke-test the built wheel
         # Install the shipped artifact into a clean venv — proves the wheel runs, not just the source.
         run: |
