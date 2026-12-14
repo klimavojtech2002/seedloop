@@ -18,7 +18,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 - Teardown cancels in rounds, so a task started by a cancel handler is cancelled too instead of
-  being left pending.
+  being left pending. There are at most 100 rounds, each limited to 100 000 steps plus 100 per
+  task in it. `max_steps` does not change this; cleanup longer than that now raises
+  `TeardownError`.
 - `sleep(math.inf)` with nothing else scheduled is a `DeadlockError`; it used to end the run at
   `t=inf`.
 - A scenario that is not a coroutine raises `SeedloopError` instead of `TypeError`.

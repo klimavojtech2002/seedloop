@@ -358,3 +358,25 @@ def test_an_interrupt_during_teardown_keeps_asyncios_own_log_of_the_unfinished_t
     )
     assert child.stdout.split() == ["interrupted"], child.stderr
     assert "destroyed but it is pending" in child.stderr
+
+
+@pytest.mark.parametrize(("handlers", "finishes"), [(99, True), (100, True), (101, False)])
+def test_cleanup_may_use_every_teardown_round(handlers: int, finishes: bool) -> None:
+    # Each cancel handler starts the next task, so every task costs teardown one more round.
+    tasks: list[asyncio.Task[None]] = []
+
+    async def link(number: int) -> None:
+        try:
+            await asyncio.sleep(1)
+        except asyncio.CancelledError:
+            if number < handlers:
+                tasks.append(asyncio.ensure_future(link(number + 1)))
+                await asyncio.sleep(0)
+            raise
+
+    async def scenario(world: seedloop.World) -> None:
+        tasks.append(asyncio.ensure_future(link(1)))
+        await asyncio.sleep(0.1)
+
+    result = seedloop.check(scenario, seeds=1, on_failure="return")
+    assert result.failing_seed == (None if finishes else 0), result.error
