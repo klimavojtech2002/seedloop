@@ -357,6 +357,8 @@ class World:
             except (TeardownError, DeadlockError):
                 self._stop_reporting_unfinished()
                 raise
+        if all(task.done() for task in asyncio.all_tasks(loop)):
+            return  # the last round finished everything
         error = TeardownError(
             f"teardown did not finish after {_TEARDOWN_ROUNDS} rounds of cancelling: tasks keep "
             f"starting new tasks. Tasks still running: {describe_tasks(asyncio.all_tasks(loop))}"

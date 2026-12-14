@@ -212,7 +212,7 @@ what was considered and rejected — is there too.
 
 ## Status
 
-`seedloop 0.4.1` is on PyPI. CI runs lint, format, type and test checks on Linux, macOS and Windows
+CI runs lint, format, type and test checks on Linux, macOS and Windows
 with Python 3.12 to 3.14, replays generated programs under this and the previous release and compares
 the timelines, and runs the test suite from the built source distribution. A mutation sweep runs on Windows.
 
