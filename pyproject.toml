@@ -10,9 +10,17 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Vojtěch Klíma", email = "vojtechklima02@gmail.com" }]
-keywords = ["asyncio", "testing", "determinism", "simulation", "concurrency"]
+keywords = [
+    "asyncio",
+    "testing",
+    "concurrency",
+    "race-condition",
+    "deterministic-simulation-testing",
+    "fault-injection",
+]
 classifiers = [
     "Development Status :: 4 - Beta",
+    "Framework :: AsyncIO",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
