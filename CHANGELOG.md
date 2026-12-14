@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `examples/stale_cache.py`: a race between `get()` and `write()` that leaves a cache stale.
 - `examples/anyio_memory_stream.py`: finds and replays a cancelled `send()` that still delivered,
   on an AnyIO 4.16.0 memory stream.
 - `max_steps` on `check` and `replay` (default 10 000 000, `None` for no limit). A run that takes

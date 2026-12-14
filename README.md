@@ -1,34 +1,83 @@
 # seedloop
 
-Deterministic simulation testing for Python `asyncio`: run concurrent code through thousands of
-seeded, reproducible timelines — varying message timing, injecting network faults and partitions —
-to find the concurrency bug that shows up once in a million runs, then replay it exactly from a seed.
-
-This is the FoundationDB / TigerBeetle / Antithesis style of reliability testing. `seedloop` brings it
-to Python's `asyncio` as a `pip`-installable library.
-
 [![CI](https://github.com/klimavojtech2002/seedloop/actions/workflows/ci.yml/badge.svg)](https://github.com/klimavojtech2002/seedloop/actions/workflows/ci.yml)
 [![Nightly](https://github.com/klimavojtech2002/seedloop/actions/workflows/nightly.yml/badge.svg)](https://github.com/klimavojtech2002/seedloop/actions/workflows/nightly.yml)
 [![PyPI](https://img.shields.io/pypi/v/seedloop)](https://pypi.org/project/seedloop/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## The problem
+Deterministic simulation testing for Python `asyncio`. A test runs once per seed on a virtual
+clock. When a seed fails, the same seed replays the same run, so you can debug it.
 
-Concurrency bugs depend on an exact interleaving of events — a message arriving late, a partition
-healing at the wrong moment. A test suite that can't reproduce the interleaving can't reproduce the
-bug, so it gets patched by guesswork and survives for years.
+## A race in ordinary asyncio code
 
-Deterministic simulation testing (DST) controls every source of nondeterminism — scheduling, time,
-randomness, the network — from a single seed. Same seed, same timeline, same bug, every time. Sweep
-thousands of seeds to find a failure; the seed that found it is the reproduction.
+`pip install seedloop`, then run this:
+
+```python
+import asyncio
+
+import seedloop
+
+
+class Database:
+    def __init__(self, world: seedloop.World) -> None:
+        self.world = world
+        self.value = "old"
+
+    async def latency(self) -> None:
+        await asyncio.sleep(self.world.rng.uniform(0.001, 0.010))
+
+    async def read(self) -> str:
+        value = self.value
+        await self.latency()  # the answer is on its way back
+        return value
+
+    async def write(self, value: str) -> None:
+        await self.latency()
+        self.value = value
+
+
+class Cache:
+    def __init__(self, db: Database) -> None:
+        self.db = db
+        self.value: str | None = None
+
+    async def get(self) -> str:
+        if self.value is None:
+            self.value = await self.db.read()
+        return self.value
+
+    async def write(self, value: str) -> None:
+        await self.db.write(value)
+        self.value = None
+
+
+async def scenario(world: seedloop.World) -> None:
+    cache = Cache(Database(world))
+    await asyncio.gather(cache.get(), cache.write("new"))
+    assert await cache.get() == "new", "the cache still holds the old value"
+
+
+seedloop.check(scenario, seeds=100)
+```
+
+```
+AssertionError: the cache still holds the old value
+seedloop: failing seed=5 (replay with seedloop.replay)
+```
+
+On seed 5 the `write()` finishes while `get()` is still waiting for its read, and `get()` then
+caches the old value. `seedloop.replay(scenario, seed=5)` runs exactly that again. The example is
+small on purpose; the same file as a script is
+[`examples/stale_cache.py`](examples/stale_cache.py).
+
+`seedloop` does not shuffle ready tasks. A race shows only if something waits for a different time
+from seed to seed: a delay your fake draws from `world.rng`, as `Database.latency()` does here, or
+the latency and faults of the simulated network. Real drivers and sockets cannot run inside it; see
+[Scope](#scope).
 
 ## Usage
 
-```
-pip install seedloop
-```
-
-Write your protocol against an abstract transport ([sans-I/O](https://sans-io.readthedocs.io/)), and
+For code that talks over a network, write it against an abstract transport ([sans-I/O](https://sans-io.readthedocs.io/)), and
 `seedloop` runs it inside a world it fully controls. The example below is
 [`examples/quickstart.py`](examples/quickstart.py) and runs as written: a client retries a request
 after 30 ms, the simulated network can take up to 40 ms for a request and its acknowledgement
@@ -109,7 +158,7 @@ server that remembers: 200 seeds checked, failing seed: None
 it. Full API, including the seed-scheduled fault handles (`world.partition()`/`slow_link()`/`crash()`
 passed to `world.run_for`), in [docs/api.md](docs/api.md).
 
-## Worked proof: a Raft split-brain, found and replayed
+## A Raft split-brain, found and replayed
 
 A small Raft leader-election demo ships with a labelled flaw — a node that skips the
 single-vote-per-term rule. A seed sweep finds the timing where two nodes win the same term
@@ -117,9 +166,14 @@ single-vote-per-term rule. A seed sweep finds the timing where two nodes win the
 
 ```
 $ python -m seedloop.demos.raft
+seedloop Raft election demo - hunting for split-brain
+
 buggy election: split-brain found at seed=7
-  replay reproduces it: invariant 'at-most-one-leader-per-term' violated at t=0.229...
+  reproduce it:  seedloop.replay(election_scenario(buggy=True), seed=7)
+  replay reproduces it: invariant 'at-most-one-leader-per-term' violated at t=0.22938685934439104
+
 correct election (single-vote rule enforced): no violation over the same 200 seeds
+-> the violation is the toggled flaw, not the harness.
 ```
 
 Election only — log replication, persistence, and membership changes are out of scope. Code in
@@ -129,22 +183,23 @@ Election only — log replication, persistence, and membership changes are out o
 
 - A deterministic event loop that makes `asyncio` scheduling reproducible.
 - A virtual clock — `sleep` and timeouts advance instantly.
-- Seeded randomness everywhere, so a run is a pure function of its seed.
+- Seeded randomness: draw from `world.rng`. `os.urandom` and `secrets` follow the seed too; the
+  global `random` module does not.
 - A simulated network with seeded latency, reordering, loss, and partitions.
 - Fault injection driven by the seed, so chaos is reproducible.
 - `world.always(...)` — a continuous safety-invariant check.
-- A non-determinism auditor (`audit=True`) that turns any uncontrolled entropy source into a
-  reproducible failure.
+- A non-determinism auditor (`audit=True`) that makes a run fail when it reads a `time` clock,
+  draws from the global `random` or starts a thread. It does not catch everything, for example
+  `datetime.now()`.
 
 ## Scope
 
-`seedloop` makes async *logic* deterministic; it does not make *infrastructure* deterministic, and
-says so rather than pretending otherwise. Full boundary in [docs/scope.md](docs/scope.md).
+`seedloop` makes async *logic* deterministic, not *infrastructure*. Full boundary in [docs/scope.md](docs/scope.md).
 
 - **For:** pure-Python async code against an abstract transport — consensus, replication, gossip,
   CRDTs, wire protocols, retry/backoff logic, rate limiters.
 - **Not for:** real threads, `multiprocessing`, `uvloop`, C-extension drivers (`asyncpg`, `grpcio`) —
-  their scheduling can't be controlled from Python, the same wall that blocks DST in Go.
+  their scheduling can't be controlled from Python.
 
 ## Design
 
@@ -157,20 +212,26 @@ what was considered and rejected — is there too.
 
 ## Status
 
-`seedloop 0.4.1` is live on PyPI: the deterministic core, simulated network with fault injection,
-`world.always` invariants, the non-determinism auditor, `run_for`/`run_until`, seed-scheduled fault
-handles (`partition()`/`slow_link()`/`crash()`), the optional Hypothesis integration, and the Raft
-demo. The 4 gates (lint, format, types, tests) run green on Linux/macOS/Windows × Python
-3.12–3.14. A mutation-sweep gate runs on Windows, generated programs are compared with the previous
-release in every CI run, and the built source distribution runs its own test suite.
+`seedloop 0.4.1` is on PyPI. CI runs lint, format, type and test checks on Linux, macOS and Windows
+with Python 3.12 to 3.14, replays generated programs under this and the previous release and compares
+the timelines, and runs the test suite from the built source distribution. A mutation sweep runs on Windows.
 
-One limitation is disclosed rather than hidden: a task started with `world.start()` can violate an
+One known limitation: a task started with `world.start()` can violate an
 `always()` invariant, uncaught, in a narrow one-scheduling-step window right after the scenario
 coroutine returns and before teardown cancels it. Present since `v0.3.2`. Full detail in the
 "Planned / deferred" section of
 [docs/decisions.md](docs/decisions.md#planned--deferred-decisions).
 
 Full API in [docs/api.md](docs/api.md), design in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Examples
+
+- [`examples/stale_cache.py`](examples/stale_cache.py): a race in ordinary `asyncio` code.
+- [`examples/quickstart.py`](examples/quickstart.py): a retried request applied twice, over the
+  simulated network.
+- [`examples/anyio_memory_stream.py`](examples/anyio_memory_stream.py): replays a bug in AnyIO 4.16.0
+  memory streams, found by Yasser-Ameur
+  ([pull request](https://github.com/agronholm/anyio/pull/1465)). Needs AnyIO.
 
 ## Documentation
 
