@@ -69,15 +69,6 @@ def generate(seed: int) -> tuple[Op, ...]:
     return _gen(random.Random(seed), 0)
 
 
-def kinds(program: tuple[Op, ...]) -> set[str]:
-    """Every operation kind used in ``program``, including nested ones."""
-    found: set[str] = set()
-    for op in program:
-        found.add(op.kind)
-        found |= kinds(op.sub)
-    return found
-
-
 def _gen(rng: random.Random, depth: int) -> tuple[Op, ...]:
     ops = []
     for position in range(rng.randint(2, 7)):
