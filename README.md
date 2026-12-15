@@ -72,8 +72,9 @@ small on purpose; the same file as a script is
 
 `seedloop` does not shuffle ready tasks. A race shows only if something waits for a different time
 from seed to seed: a delay your fake draws from `world.rng`, as `Database.latency()` does here, or
-the latency and faults of the simulated network. Real drivers and sockets cannot run inside it; see
-[Scope](#scope).
+the latency and faults of the simulated network. It cannot control real I/O: the loop's connect, listen, DNS,
+subprocess and executor calls raise `BoundaryError`, and a blocking call such as a plain `socket` or
+a synchronous database driver is not intercepted. See [Scope](#scope).
 
 ## Usage
 
@@ -203,12 +204,11 @@ Election only — log replication, persistence, and membership changes are out o
 
 ## Design
 
-`seedloop` subclasses `asyncio.BaseEventLoop` and replaces only the I/O-poll seam
-(`_run_once`'s `select()`), rather than reimplementing scheduling from scratch: asyncio's own
-`call_soon` FIFO ready queue and Task/Future machinery are already deterministic, so the loop
-inherits them and only cuts the one seam that isn't (ADR-0013 in
-[docs/decisions.md](docs/decisions.md)). The rest of the design log — every decision, each with
-what was considered and rejected — is there too.
+`seedloop` subclasses `asyncio.BaseEventLoop` and replaces its step (`_run_once`, without the
+`select()` poll), its clock and its timers, rather than reimplementing scheduling from scratch:
+asyncio's own `call_soon` FIFO ready queue and Task/Future machinery are already deterministic, so
+the loop inherits them (ADR-0013 in [docs/decisions.md](docs/decisions.md)). The rest of the design
+log, one decision at a time with its context and consequences, is there too.
 
 ## Status
 
@@ -247,5 +247,3 @@ Full API in [docs/api.md](docs/api.md), design in [docs/ARCHITECTURE.md](docs/AR
 ## License
 
 MIT — see [LICENSE](LICENSE).
-
-[![klimavojtech2002/seedloop, explained in a one-minute video](https://gitdiagram.com/api/video/file?username=klimavojtech2002&repo=seedloop&format=poster)](https://gitdiagram.com/klimavojtech2002/seedloop/video)

@@ -281,7 +281,7 @@ class TeardownError(SeedloopError): ...  # cleanup after the scenario did not fi
 class InvariantError(SeedloopError): ...  # an always(...) invariant was violated
 
 
-class BoundaryError(SeedloopError): ...  # out-of-boundary use inside a run
+class BoundaryError(SeedloopError): ...  # a call the loop rejects, or a real thread under audit
 
 
 class EntropyLeakError(
@@ -310,9 +310,11 @@ and `EntropyLeakError` are all implemented; `EntropyLeakError` is raised by the 
   note on it.
 - `DeadlockError` lists up to 20 blocked tasks (creation index, coroutine, what each awaits). A
   `sleep(math.inf)` with nothing else scheduled is a deadlock, not a wake-up at `t=inf`.
-- **`BoundaryError`** is raised when a run reaches for something outside the boundary — a real thread,
-  `run_in_executor`, a subprocess, a real socket, `uvloop` — rather than letting it run nondeterminist
-  ically (ADR-0002).
+- **`BoundaryError`** is raised when a run calls one of the loop's own I/O methods (`run_in_executor`,
+  and its connect, listen, DNS and subprocess calls), and, with `audit=True`, when it starts a real
+  thread (ADR-0002). A blocking call made directly, such as a plain `socket`, the `subprocess` module
+  or `multiprocessing`, is not intercepted. The other low-level socket methods raise
+  `NotImplementedError`.
 - **`EntropyLeakError`** is the auditor's tripwire (ADR-0008): an uncontrolled `os.urandom`, `secrets`,
   real time, or unseeded `random` call surfaces as a loud, reproducible failure on the seed that hit it.
 

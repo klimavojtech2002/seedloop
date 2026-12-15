@@ -17,8 +17,9 @@ class SeedloopError(Exception):
 class BoundaryError(SeedloopError):
     """A simulated run reached outside the determinism boundary.
 
-    Real threads, ``run_in_executor``, subprocesses, real sockets, and cross-thread wakeups
-    cannot be made deterministic, so they are rejected rather than run silently (``docs/scope.md``).
+    The loop rejects ``run_in_executor``, its connect, listen, DNS and subprocess calls,
+    and cross-thread wakeups, and ``audit=True`` rejects a real thread. Blocking calls made
+    directly are not intercepted (``docs/scope.md``).
     """
 
 

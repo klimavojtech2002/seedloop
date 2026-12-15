@@ -1,13 +1,14 @@
 """The non-determinism auditor: runtime tripwires for uncontrolled entropy (ADR-0008).
 
 A run is a pure function of its seed only if every entropy source it touches is the World's seeded
-one. The loop already rejects the I/O boundary (``run_in_executor``, real sockets, DNS) in every
-mode. This adds an opt-in *audit mode* that closes the Python-level entropy sources the loop does
-not see: real clocks (wall, monotonic, perf-counter, and the process/thread CPU clocks) and
-current-time calendar reads (``gmtime``/``localtime``/``ctime``/``asctime``/``strftime`` with no
-explicit timestamp), the unseeded global ``random``, ``os.urandom``/``secrets``, and a bare
-``threading.Thread``. In audit mode each raises instead of running, so a leak is a loud,
-reproducible failure on the seed that hit it — the boundary enforced, not just stated (scope.md).
+one. The loop already rejects its own I/O calls (``run_in_executor``, and its connect, listen and
+DNS calls) in every mode. This adds an opt-in *audit mode* that closes the Python-level entropy
+sources the loop does not see: real clocks (wall, monotonic, perf-counter, and the process/thread
+CPU clocks) and current-time calendar reads (``gmtime``/``localtime``/``ctime``/``asctime``/
+``strftime`` with no explicit timestamp), the unseeded global ``random``,
+``os.urandom``/``secrets``, and a bare ``threading.Thread``. In audit mode each raises instead of
+running, so a leak is a loud, reproducible failure on the seed that hit it — the boundary
+enforced, not just stated (scope.md).
 
 The tripwires patch only module-level entry points, never ``random.Random`` itself, so the World's
 seeded ``rng`` keeps working; they are pure raises that touch no entropy and leave a clean run's

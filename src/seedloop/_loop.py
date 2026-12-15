@@ -2,9 +2,10 @@
 
 ``asyncio``'s loop is already single-threaded and its scheduling is deterministic by
 construction; the one nondeterministic seam is the I/O poll (``selector.select()``). seedloop
-subclasses :class:`asyncio.BaseEventLoop` and overrides only ``_run_once`` to remove that poll
-(ADR-0013): the ready queue is drained in faithful ``call_soon`` FIFO order (ADR-0012), and the
-real-I/O surface is rejected rather than run (``docs/scope.md``).
+subclasses :class:`asyncio.BaseEventLoop` and overrides ``_run_once`` to remove that poll, along
+with the clock and the timers (ADR-0013): the ready queue is drained in faithful ``call_soon`` FIFO
+order (ADR-0012), and the loop's own real-I/O calls are rejected rather than run
+(``docs/scope.md``).
 
 Time is virtual: ``loop.time()`` starts at 0 and never advances by waiting. When every task is
 blocked, the loop jumps the clock to the next scheduled timer (the autojump of ADR-0005), so a

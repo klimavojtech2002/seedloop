@@ -43,8 +43,9 @@ seam is small, pure-Python, and tool-defined.
 unobservable points and the GIL does not make interleavings reproducible; `multiprocessing` has
 separate memory and OS scheduling. This is the same wall that blocks DST in Go.
 
-**Decision.** Target single-threaded `asyncio`. Inside a simulated run, reject
-`run_in_executor`, `threading`, and subprocess use rather than pretending to control them.
+**Decision.** Target single-threaded `asyncio`. Inside a simulated run, the loop rejects
+`run_in_executor` and its own connect, listen and subprocess calls, and `audit=True` rejects a real thread.
+The rest is not intercepted, and it is not pretended to be controlled.
 
 **Consequences.**
 - The supported model is exactly the one where determinism is achievable; `asyncio`'s single-threaded,
@@ -168,7 +169,7 @@ real one.
 **Status:** Accepted
 
 **Context.** An auditor has to catch entropy leaking past the boundary (uncontrolled
-`os.urandom`, real time, threads, real sockets). It could scan user source statically, trip at runtime,
+`os.urandom`, real time, threads). It could scan user source statically, trip at runtime,
 or both. Static analysis of arbitrary Python is unreliable — dynamic imports and `getattr` defeat it,
 and it reports leaks that never execute.
 
@@ -186,10 +187,10 @@ seed that triggered it.
 
 **Implemented** as opt-in `check(..., audit=True)` / `replay(..., audit=True)` (and the `audit_mode()`
 context manager). The tripwires cover real time (`time.*`), the unseeded global `random.*`,
-`os.urandom`/`secrets`, and a bare `threading.Thread`; the loop already rejects the I/O boundary
-(`run_in_executor`, sockets, DNS) in every mode. Interception is by module attribute, so it catches the
-common call form (`time.monotonic()`) but not a name bound before the audit started — the same caveat as
-the CSPRNG shim, stated in `scope.md`.
+`os.urandom`/`secrets`, and a bare `threading.Thread`; the loop already rejects its own
+I/O calls (`run_in_executor`, and its connect, listen and DNS calls) in every mode. Interception is
+by module attribute, so it catches the common call form (`time.monotonic()`) but not a name bound
+before the audit started — the same caveat as the CSPRNG shim, stated in `scope.md`.
 
 ---
 
@@ -307,9 +308,10 @@ reproducible, instant runs.
 
 ---
 
-## ADR-0013 — Subclass `BaseEventLoop`; replace only the `select()` seam
+## ADR-0013 — Subclass `BaseEventLoop`; replace the `select()` poll, keep asyncio's scheduling core
 
-**Status:** Accepted
+**Status:** Accepted; the loop also keeps its own clock and timer heap (ADR-0005). What it inherits
+is the ready queue and the Task/Future machinery.
 
 **Context.** The deterministic loop could be written from scratch against `AbstractEventLoop`, or built
 by subclassing `asyncio.BaseEventLoop` and overriding the parts that touch I/O. asyncio's scheduling
@@ -318,15 +320,17 @@ running-loop and async-generator bookkeeping — is already deterministic and is
 asyncio program runs; the only nondeterministic seam is the I/O poll inside `_run_once`
 (`selector.select()`).
 
-**Decision.** seedloop subclasses `BaseEventLoop` and overrides only `_run_once` to drop the poll (plus
-`time()`, and inert `_process_events`/`_write_to_self`). The real-I/O entry points — `run_in_executor`,
-`sock_*`, `getaddrinfo`, `add_reader`/`add_writer`, `create_connection`/`create_server`,
-`call_soon_threadsafe` — are overridden to raise `BoundaryError`. `BaseEventLoop`, unlike
+**Decision.** seedloop subclasses `BaseEventLoop` and overrides `_run_once` to drop the poll (plus
+`time()`, `call_at`/`call_later` with its own timer heap, and inert
+`_process_events`/`_write_to_self`). The real-I/O entry points — `run_in_executor`, `sock_connect`/`sock_recv`/`sock_sendall`,
+`getaddrinfo`, `add_reader`/`add_writer`, `create_connection`/`create_server`,
+`call_soon_threadsafe` — are overridden to raise `BoundaryError`; the other low-level socket methods
+raise `NotImplementedError`. `BaseEventLoop`, unlike
 `BaseSelectorEventLoop`, creates no selector and no self-pipe, so no real socket exists in the loop.
 
 **Consequences.**
 - The scheduling semantics are CPython's own, tested semantics — the premise of the whole project
-  ("asyncio's scheduling is already deterministic; we replace one seam"). Reimplementing them from
+  ("asyncio's scheduling is already deterministic; we replace the poll and the clock"). Reimplementing them from
   scratch would risk diverging from asyncio and weakening the faithful-loop claim.
 - The effective surface is the scheduling part; the I/O surface raises — matching `scope.md` by
   construction.
