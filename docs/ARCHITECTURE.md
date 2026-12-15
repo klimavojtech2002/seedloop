@@ -39,7 +39,8 @@ drive — `call_soon`, `call_later`, `call_at`, `time`, `create_task`/`create_fu
 handling — not the whole interface (the abstract base declares dozens of methods, most of them real-I/O
 entry points). The real-I/O methods (`sock_*`, `getaddrinfo`, `connect_*`, subprocess and signal
 hooks) are deliberately *not* implemented as working transports: they are the boundary, and calling one
-inside a run is rejected rather than silently run (see [scope.md](scope.md)). Internally the loop keeps
+inside a run is rejected rather than silently run. Blocking calls made directly, outside the loop, are
+not seen (see [scope.md](scope.md)). Internally the loop keeps
 the same two structures CPython's loop does — a `deque` ready-queue drained FIFO (preserved, so
 `call_soon` ordering stays faithful to `asyncio`) and a `heapq` of timers — and adds two things: it
 replaces the `select()` poll with the virtual scheduler and clock, and it keys timers by `(deadline,

@@ -48,7 +48,8 @@ code ever drift, the code is wrong.
   network- and fault-driven behavior shows up in the trace without a scenario recording it by hand.
 - **Replay** — re-running a recorded seed to reproduce its timeline exactly.
 - **Boundary** — the line between what is controlled (single-threaded `asyncio` logic against the
-  transport) and what is not (real threads, sockets, `uvloop`); crossing it raises `BoundaryError`.
+  transport) and what is not (real threads, sockets, `uvloop`); the loop's own connect, listen, DNS, subprocess and executor
+  calls across it raise `BoundaryError`.
 - **sans-I/O** — the pattern where protocol logic talks to an abstract transport instead of doing I/O
   itself, so a simulated transport can be substituted in tests and a real one in production.
 - **DST** — deterministic simulation testing: exploring many seeded timelines to surface rare

@@ -62,9 +62,11 @@ change.
 - **Fault injection** — partitions, slow links, drops, duplications, crashes fire on the seed's schedule;
   tests assert the same seed injects the same faults at the same virtual times, and that a known
   partition-dependent bug is surfaced and then replayed identically.
-- **Boundary** — out-of-boundary use inside a run (`threading`, `run_in_executor`, subprocess, real
-  socket, `uvloop`, real `time`/`os.urandom`) raises `BoundaryError`/`EntropyLeakError`, never runs
-  silently (ADR-0002, ADR-0008). Each rejection has a test.
+- **Boundary** — the loop's own I/O calls (`run_in_executor`, and its connect, listen, DNS and
+  subprocess calls) raise `BoundaryError`. With `audit=True`, so does a real thread, and the real
+  `time`, `random` and `os.urandom` raise `EntropyLeakError` (ADR-0002, ADR-0008). Each rejection has
+  a test. What is not intercepted (a plain `socket`, the `subprocess` module, `multiprocessing`) is
+  stated in `scope.md`.
 - **End-to-end** — the Raft demo: a real concurrency bug found under partition, reported as a seed, and
   replayed in one command. This is both the framework's test and the thing a reviewer runs.
 
@@ -128,7 +130,7 @@ the Windows cells, which spawn a child instead, are what cover them in the combi
 | Replay-equivalence harness | determinism is proven, not assumed |
 | Corpus pin and replay-stability pin | a change that moves a timeline fails CI instead of landing silently |
 | Differential test | behaviour matches the previous release, except for differences declared with a reason |
-| Boundary tests | out-of-boundary use is rejected, never run silently |
+| Boundary tests | the calls the loop and the auditor reject are rejected |
 | Coverage floors | no module loses coverage, and no new module goes untested, unnoticed |
 | Mutation gate | a real code change would be caught by a test, not just that the lines ran |
 

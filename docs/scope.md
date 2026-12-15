@@ -52,8 +52,10 @@ kernel at points you cannot observe or reproduce, and the GIL serializes bytecod
 interleaving deterministic. `multiprocessing` and subprocesses have separate memory and their own OS
 scheduling. This is the same wall that prevents deterministic simulation testing in Go, whose runtime
 multiplexes goroutines across OS threads. `seedloop` targets single-threaded `asyncio`, which sits on
-the *good* side of that line — and rejects `run_in_executor`, `threading`, and subprocess
-use inside a simulated run rather than pretending to control them.
+the *good* side of that line, and does not pretend to control the rest. The loop rejects
+`run_in_executor`, `call_soon_threadsafe` and asyncio's subprocess functions with `BoundaryError`.
+With `audit=True`, starting a real thread raises `BoundaryError` too. Nothing intercepts
+`multiprocessing`, or the `subprocess` module: they run, and what they do is outside the seed.
 
 ### `uvloop` — a wall
 
@@ -82,6 +84,11 @@ that is *not* written against an abstract transport — code wired directly to `
 sockets — is not testable by `seedloop` without first being refactored to the sans-I/O style. That
 refactor is exactly the design that makes code testable *and* reusable, which is why DST and sans-I/O
 are natural partners.
+
+The loop rejects its own connect, listen, DNS, subprocess and executor calls with `BoundaryError`;
+the other low-level socket methods, such as `sock_accept`, raise `NotImplementedError`. A blocking call
+made directly, such as a plain `socket` or a synchronous database driver, is not intercepted: it
+runs, and replays of the same seed can then differ.
 
 ### External oracles (including LLMs) — record/replay, never live
 

@@ -17,10 +17,11 @@ that of CPython 3.13, tested on 3.12 to 3.14; where a claim depends on a version
 `asyncio.run`; inside the scenario it awaits as usual and the standard `asyncio` API runs on the
 simulated loop. The loop is private: it is not a public extension point, and no factory is offered.
 
-seedloop subclasses `asyncio.BaseEventLoop` and overrides only `_run_once` to drop the I/O poll
-(ADR-0013), inheriting asyncio's tested scheduling and Task/Future machinery unchanged. `BaseEventLoop`
-declares dozens of methods (≈55 public on 3.13), most of them real-I/O entry points; the effective
-surface that works is the part `Task` and coroutine execution actually drive:
+seedloop subclasses `asyncio.BaseEventLoop` and overrides `_run_once` to drop the I/O poll, plus the
+clock and the timers (`time`, `call_at`, `call_later`), and numbers each task as it is created
+(ADR-0013). The ready queue and the Task/Future machinery are asyncio's own, inherited unchanged.
+`BaseEventLoop` declares dozens of methods (≈55 public on 3.13), most of them real-I/O entry points;
+the effective surface that works is the part `Task` and coroutine execution actually drive:
 
 - **Scheduling:** `call_soon`, `call_soon_threadsafe` (rejected — see boundary), `call_later`, `call_at`,
   `time`.
@@ -34,8 +35,9 @@ The real-I/O surface — `run_in_executor`/`call_soon_threadsafe` (threads), `so
 `create_connection`/`create_server`/`create_datagram_endpoint` (transports), subprocess and signal
 hooks — is **not** implemented as working transport. The entry points that could otherwise act are
 overridden to raise `BoundaryError` (ADR-0002); the rest inherit `BaseEventLoop`'s `NotImplementedError`.
-Either way nothing real runs — which is the whole reason a custom loop is tractable here: the
-library implements the small cooperative core, not a real reactor.
+Either way the loop itself does no real I/O — which is the whole reason a custom loop is tractable
+here: the library implements the small cooperative core, not a real reactor. Code in the scenario
+can still call blocking functions directly; the loop does not see them.
 
 ## Two structures, and what seedloop adds
 
