@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] — 2026-12-18
+
+No change in behaviour.
+
+### Changed
+- The README, the docs and the docstrings now say what the loop controls and what it does not:
+  only the loop's own connect, listen, DNS, subprocess and executor calls raise `BoundaryError`,
+  ready tasks are not reordered, and blocking calls, threads and `multiprocessing` are not
+  stopped.
+- Added `SECURITY.md`.
+
 ## [0.5.0] — 2026-12-14
 
 ### Added
@@ -181,7 +192,8 @@ The deterministic core — reproducible, instant `asyncio` runs.
   seed=...)`. A scenario runs against a seeded `World` (its `rng`, virtual clock, and timeline); `check`
   sweeps seeds and reports the first failing one; `replay` reproduces that seed's run identically.
 
-[Unreleased]: https://github.com/klimavojtech2002/seedloop/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/klimavojtech2002/seedloop/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/klimavojtech2002/seedloop/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/klimavojtech2002/seedloop/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/klimavojtech2002/seedloop/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/klimavojtech2002/seedloop/compare/v0.3.2...v0.4.0
